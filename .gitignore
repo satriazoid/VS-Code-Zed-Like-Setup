@@ -1,0 +1,30 @@
+# OS & editor sampah
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# Log & file sementara
+*.log
+*.tmp
+*.temp
+
+# Backup lokal
+*.bak
+*.bak-*
+
+# Rahasia / env lokal
+.env
+.env.*
+
+# Node & artefak build extension
+node_modules/
+dist/
+*.vsix
+
+# Python cache
+__pycache__/
+*.pyc
+
+# State lokal VS Code (settings.json workspace tetap di-track)
+.vscode-test/

@@ -1,8 +1,7 @@
 {
     // === PENGATURAN DASAR & TEMA ===
     "workbench.iconTheme": "material-icon-theme",
-    "workbench.colorTheme": "ZED One Theme Dark",
-    "window.menuBarVisibility": "compact",
+    "workbench.colorTheme": "Dark+",
     "window.commandCenter": false,
     "workbench.layoutControl.enabled": false,
 
@@ -18,9 +17,9 @@
     "editor.scrollbar.useShadows": false,
     "editor.mouseWheelScrollSensitivity": 1.5,
     "editor.fastScrollSensitivity": 5,
-    "editor.smoothScrolling": true,
-    "workbench.list.smoothScrolling": true,
-    "terminal.integrated.smoothScrolling": true,
+    "editor.smoothScrolling": false,
+    "workbench.list.smoothScrolling": false,
+    "terminal.integrated.smoothScrolling": false,
 
     // Python Analysis Settings
     "python.analysis.diagnosticSeverityOverrides": {
@@ -41,17 +40,17 @@
     // Editor visual
     "editor.lineNumbers": "on",
     "editor.renderLineHighlight": "gutter",
-    "editor.guides.indentation": false,
+    "editor.guides.indentation": true,
     "editor.bracketPairColorization.enabled": false,
     "editor.overviewRulerBorder": false,
     "editor.hideCursorInOverviewRuler": true,
     "files.autoSave": "afterDelay",
 
     // === TERMINAL DI KANAN (Zed-style) ===
-    "panel.defaultLocation": "right",
+    "panel.defaultLocation": "bottom",
     "workbench.panel.defaultLocation": "right",
     "workbench.panel.opensMaximized": "never",
-    "terminal.integrated.defaultLocation": "editor",
+    "terminal.integrated.defaultLocation": "panel",
     "terminal.integrated.fontFamily": "FiraCode Nerd Font",
     "terminal.integrated.fontSize": 12,
     "terminal.integrated.profiles.windows": {
@@ -80,7 +79,7 @@
             "args": ["-l"]
         }
     },
-    "terminal.integrated.defaultProfile.windows": "Nushell",
+    "terminal.integrated.defaultProfile.windows": "PowerShell",
 
     // === EXPLORER & GIT ===
     "explorer.autoReveal": "focusNoScroll",
@@ -131,18 +130,18 @@
     "discordPresence.hideOnIdle": false,
     
     // Detail Status
-    "discordPresence.details.idle": "📝 Editing {file_name}",
-    "discordPresence.details.editing": "📝 Editing {file_name}",
-    "discordPresence.details.debugging": "🐛 Debugging {file_name}",
-    "discordPresence.state.idle": "🔧 {workspace}",
+    "discordPresence.details.idle": "Idle - {workspace}",
+    "discordPresence.details.editing": "Editing {file_name}",
+    "discordPresence.details.debugging": "Debugging {file_name}",
+    "discordPresence.state.idle": "In {workspace}",
     "discordPresence.state.editing": "{workspace}",
     "discordPresence.state.debugging": "Fixing bugs in {workspace}",
     
     // Deteksi Jupyter Notebook
     "discordPresence.customFiles": {
         "*.ipynb": {
-            "details": "📓 Working on Data Science",
-            "state": "🔧 {workspace}",
+            "details": "Working on Data Science",
+            "state": "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â§ {workspace}",
             "largeImageKey": "jupyter",
             "largeImageText": "Jupyter Notebook"
         }
@@ -150,7 +149,7 @@
     
     // Tombol GitHub
     "discordPresence.buttons.button1.enabled": true,
-    "discordPresence.buttons.button1.text": " GitHub Repo",
+    "discordPresence.buttons.button1.text": "GitHub Repo",
     "discordPresence.buttons.button1.url": "https://github.com/{git_owner}/{git_repo}",
     "discordPresence.buttons.button2.enabled": false,
 
@@ -172,4 +171,28 @@
     ],
     "notebook.lineNumbers": "on",
     "workbench.startupEditor": "none"
+    , "update.mode": "none",
+    "update.showReleaseNotes": false,
+    "extensions.autoUpdate": "off",
+    "extensions.autoCheckUpdates": false,
+    "workbench.secondarySideBar.defaultVisibility": "visible",
+    "window.menuBarVisibility": "compact",
+    "vscode-pets.theme": "none",
+    "window.zoomLevel": -1,
+    "terminal.integrated.tabs.hideCondition": "never",
+    "terminal.integrated.defaultLocation": "view",
+    // === TERMINAL ANTI-LAG (2026-10-26) ===
+    "terminal.integrated.gpuAcceleration": "canvas",
+    "terminal.integrated.scrollback": 1000,
+    "terminal.integrated.shellIntegration.decorationsEnabled": "never",
+    "terminal.integrated.persistentSessionReviveProcess": "never",
+    "terminal.integrated.enablePersistentSessions": false,
+    "terminal.integrated.environmentChangesIndicator": "off",
+    "terminal.integrated.cursorBlinking": false,
+    "laragonController.enableService.apache": true,
+    "laragonController.enableService.memcached": false,
+    "laragonController.enableService.redis": false,
+    "laragonController.enableHeidiSql": false,
+    "chat.disableAIFeatures": false,
+    "opencodeChat.serverUrl": "http://127.0.0.1:49123"
 }
