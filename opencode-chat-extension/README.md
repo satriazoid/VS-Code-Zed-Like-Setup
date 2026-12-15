@@ -11,7 +11,7 @@ Panel chat di **secondary sidebar kanan** VS Code (seperti Copilot Chat) dengan 
    cd opencode-chat-extension
    pnpm run compile
    pnpm dlx @vscode/vsce package --no-dependencies --allow-missing-repository
-   code --install-extension opencode-chat-0.2.4.vsix --force
+   code --install-extension opencode-chat-0.3.0.vsix --force
    ```
 
 3. Restart VS Code, lalu `Ctrl+Shift+P` → **Buka Chat OpenCode** (atau `Ctrl+Shift+Alt+O`).
@@ -53,6 +53,15 @@ ditolak di UI dan tidak pernah masuk ke agent.
 
 Status proses (server dijalankan, sesi dibuat, menunggu respons, selesai/gagal)
 tampil di toolbar panel dan tercatat di Output panel **OpenCode Chat**.
+
+## Chat native VS Code (Copilot Chat)
+
+Selain sidebar sendiri, extension juga mendaftar ke chat native VS Code lewat dua jalur resmi:
+
+- **Chat participant `@opencode`** — di chat bawaan (`Ctrl+Alt+I`), ketik `@opencode <pertanyaan>`. Subcommand: `/sync`, `/models`, `/new`. Handler meneruskan ke `opencode serve` lokal yang sama dan me-stream Markdown ke panel native.
+- **Language Model provider `opencode`** — model-model 9Router (dari cache `/sync` atau skema `providers.9router-go`) muncul di model picker chat native, lengkap dengan pencarian. Memilih model di sana mengarahkan sesi OpenCode ke model tersebut (`POST /api/session/:id/model`).
+
+Batasan platform: UI chat native tetap milik GitHub Copilot Chat (tidak bisa diganti/branding ulang lewat API), dan model dari LM Chat Provider API saat ini tersedia untuk akun Copilot individual (Free/Pro/Pro+ terdaftar) — sign-in GitHub tetap diperlukan untuk membuka chat native, tetapi tidak harus berbayar. Bypass total (mengganti panel Copilot dengan extension lain) tidak disediakan API VS Code.
 
 ## Cara kerja
 

@@ -2,21 +2,45 @@
   "name": "opencode-chat",
   "displayName": "OpenCode Chat",
   "description": "Chat panel di secondary sidebar (kanan, seperti Copilot Chat) dengan engine OpenCode.",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "publisher": "local",
   "packageManager": "pnpm@12.5.1",
   "engines": {
-    "vscode": "^1.106.0"
+    "vscode": "^1.104.0"
   },
   "categories": [
     "Chat"
   ],
   "activationEvents": [
     "onCommand:opencodeChat.openChat",
-    "onView:opencodeChat.view"
+    "onView:opencodeChat.view",
+    "onChatParticipant:opencode-chat.opencode",
+    "onLanguageModelChatProvider:opencode"
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "chatParticipants": [
+      {
+        "id": "opencode-chat.opencode",
+        "name": "opencode",
+        "fullName": "OpenCode",
+        "description": "Chat dengan engine OpenCode lokal (model dari 9Router). Ketik /sync untuk menyegarkan daftar model.",
+        "isSticky": true,
+        "icon": "media/icon.svg",
+        "commands": [
+          { "name": "sync", "description": "Sync daftar model dari 9Router ke skema" },
+          { "name": "models", "description": "Lihat model terdaftar" },
+          { "name": "new", "description": "Mulai sesi OpenCode baru" }
+        ]
+      }
+    ],
+    "languageModelChatProviders": [
+      {
+        "vendor": "opencode",
+        "displayName": "OpenCode (9Router)",
+        "icon": "media/icon.svg"
+      }
+    ],
     "viewsContainers": {
       "secondarySidebar": [
         {
