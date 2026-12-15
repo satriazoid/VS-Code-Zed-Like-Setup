@@ -11,7 +11,7 @@ Panel chat di **secondary sidebar kanan** VS Code (seperti Copilot Chat) dengan 
    cd opencode-chat-extension
    pnpm run compile
    pnpm dlx @vscode/vsce package --no-dependencies --allow-missing-repository
-   code --install-extension opencode-chat-0.2.3.vsix --force
+   code --install-extension opencode-chat-0.2.4.vsix --force
    ```
 
 3. Restart VS Code, lalu `Ctrl+Shift+P` → **Buka Chat OpenCode** (atau `Ctrl+Shift+Alt+O`).
@@ -32,6 +32,7 @@ Ketik `/` di input untuk membuka palette. Perintah dieksekusi langsung
 | `/status` | Status server/model/sesi | lokal |
 | `/mode <nama>` / `/modes` | Mode agent (`learn`/`plan`/`build`/`allow`/`godmode`) untuk sesi berikutnya; ketik `/mode le` menampilkan saran mode, dan chip mode di composer membuka picker semua mode | lokal → `agent` saat create session |
 | `/model provider/model` | Ganti model sesi aktif (atau sesi berikutnya bila belum ada sesi). Tanpa argumen: tampilkan daftar | `POST /api/session/:id/model` |
+| `/sync` | Ambil model live dari 9Router (`providers.9router-go` di `~/.config/opencode/opencode.jsonc`, `GET {baseURL}/models`), perbarui cache skema model extension, tampilkan sebagai picker `/model` | `GET 9Router /models` |
 | `/models` | Daftar model (klik untuk memilih) | `GET /api/model` |
 | `/sessions` | Daftar sesi (klik untuk melanjutkan) | `GET /api/session` |
 | `/compact` | Padatkan konteks sesi | `POST /api/session/:id/compact` |

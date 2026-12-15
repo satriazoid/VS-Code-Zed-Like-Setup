@@ -5,6 +5,9 @@ import * as path from 'path';
 import { spawn, ChildProcess } from 'child_process';
 import { readConfig } from './config';
 import { OpencodeClient } from './opencodeClient';
+import { fetch9RouterModels } from './syncModels';
+
+const SYNCED_MODELS_KEY = 'opencodeChat.syncedModelSpecs';
 
 const VIEW_ID = 'opencodeChat.view';
 const CONTAINER_ID = 'opencodeChat';
@@ -333,8 +336,26 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
         this.post({ type: 'modes', list: modes, picker: true });
         return;
       }
+      if (name === 'sync') {
+        this.status('Sync model dari 9Router…');
+        try {
+          const synced = await fetch9RouterModels();
+          const specs = synced.map((m) => `9router-go/${m.key}`);
+          await this.context.globalState.update(SYNCED_MODELS_KEY, specs);
+          logger().appendLine(`[sync] 9Router: ${synced.length} model chat tersimpan ke schema cache`);
+          this.post({ type: 'models', list: specs });
+          this.post({ type: 'notice', message: `Sync selesai: ${synced.length} model chat dari 9Router (skema diperbarui). Klik untuk memilih.` });
+        } catch (e: any) {
+          this.post({ type: 'error', message: `/sync gagal mengambil model 9Router.\n\n${e?.message ?? e}` });
+        }
+        return;
+      }
       if (name === 'models') {
         let list = await this.withClient((c) => c.listModels());
+        if (!list.length) {
+          const cached = this.context.globalState.get<string[]>(SYNCED_MODELS_KEY);
+          if (cached?.length) list = cached;
+        }
         if (!list.length && this.sessionId) {
           const current = await this.withClient((c) => c.getSessionModel(this.sessionId!));
           if (current) list = [current];

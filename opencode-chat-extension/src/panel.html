@@ -306,6 +306,7 @@ const BUILTINS = [
       else execCommand('models', '');
     } },
   { name: 'models', desc: 'Daftar model dari server', tag: 'API', run: () => execCommand('models', '') },
+  { name: 'sync', desc: 'Sync model 9Router ke skema & cache, lalu tampilkan daftarnya', tag: 'API', run: () => execCommand('sync', '') },
   { name: 'sessions', desc: 'Daftar & lanjutkan sesi lama', tag: 'API', run: () => execCommand('sessions', '') },
   { name: 'compact', desc: 'Padatkan konteks sesi (server)', tag: 'API', run: () => execCommand('compact', '') },
   { name: 'stop', desc: 'Interupsi respons yang berjalan', tag: 'API', run: () => { vscode.postMessage({ type: 'cancel' }); execCommand('interrupt', ''); } },
@@ -537,8 +538,8 @@ window.addEventListener('message', (ev) => {
     });
   } else if (m.type === 'models') {
     const list = Array.isArray(m.list) ? m.list : [];
-    if (!list.length) addSystem('Server tidak mengembalikan daftar model (endpoint model kosong di server ini).\nTetap bisa diganti manual: /model provider/model\nContoh: /model opencode/muse-ember-1.1-free');
-    else addPicker('Model tersedia — klik untuk memakai di sesi berikutnya (/model):', list.map((name) => ({ label: name })), (item) => {
+    if (!list.length) addSystem('Server tidak mengembalikan daftar model (endpoint model kosong di server ini).\nCoba /sync untuk mengambil model dari 9Router, atau ganti manual: /model provider/model\nContoh: /model opencode/muse-ember-1.1-free');
+    else addPicker('Model tersedia (' + list.length + ') — klik untuk memakai (/model):', list.slice(0, 120).map((name) => ({ label: name })), (item) => {
       vscode.postMessage({ type: 'setModel', model: item.label });
     });
   } else if (m.type === 'streamStart') {
