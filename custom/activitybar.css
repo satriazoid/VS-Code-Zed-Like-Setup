@@ -1,0 +1,14 @@
+/* Marker pembuka/penutup dipakai scripts/apply-activitybar-css.ps1. Jangan ubah. */
+.monaco-workbench .activitybar .action-label.codicon {
+  font-size: 16px !important;
+}
+
+.monaco-workbench .activitybar .uri-icon,
+.monaco-workbench .activitybar .action-label.uri-icon {
+  -webkit-mask-size: 16px 16px !important;
+  mask-size: 16px 16px !important;
+  -webkit-mask-position: center center !important;
+  mask-position: center center !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+}
