@@ -74,7 +74,10 @@
   textarea:focus{outline:none}
   textarea::placeholder{color:var(--vscode-input-placeholderForeground)}
   .composer-bar{display:flex;align-items:center;gap:6px;padding:2px 8px 8px 12px}
-  .model-chip{font-size:11px;color:var(--vscode-descriptionForeground);border:1px solid var(--vscode-widget-border,rgba(128,128,128,.3));border-radius:999px;padding:2px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+  .model-chip{font-size:11px;color:var(--vscode-descriptionForeground);border:1px solid var(--vscode-widget-border,rgba(128,128,128,.3));border-radius:999px;padding:2px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%}
+  .mode-chip{font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--vscode-widget-border,rgba(128,128,128,.3));border-radius:999px;padding:2px 9px;white-space:nowrap;flex:none}
+  .mode-chip:hover{background:var(--vscode-toolbar-hoverBackground,rgba(128,128,128,.15))}
+  .mode-dot{width:7px;height:7px;border-radius:50%;flex:none}
   .composer-bar .spacer{flex:1}
   .send-btn{width:28px;height:28px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;background:var(--vscode-button-background);color:var(--vscode-button-foreground)}
   .send-btn:hover{background:var(--vscode-button-hoverBackground)}
@@ -94,13 +97,18 @@
   </button>
 </div>
 
-<div id="messages" role="log" aria-live="polite"></div>
+<div id="messages" role="log" aria-live="polite">
+  <div class="empty"><h2>Memuat OpenCode Chat…</h2><p>Menjalankan server OpenCode. Jika lama, buka Output panel “OpenCode Chat” untuk log.</p></div>
+</div>
 
 <div class="composer-wrap">
   <div id="palette" hidden role="listbox" aria-label="Perintah slash"></div>
   <div class="composer">
     <textarea id="input" rows="1" placeholder="Tanya OpenCode…" aria-label="Pesan untuk OpenCode"></textarea>
     <div class="composer-bar">
+      <button class="mode-chip" id="modeChip" title="Mode agent aktif — klik untuk ganti (learn / plan / build / allow / godmode). Berlaku untuk sesi berikutnya.">
+        <span class="mode-dot" id="modeDot"></span><span id="modeName">build</span>
+      </button>
       <span class="model-chip" id="modelChip" title="Model aktif">default</span>
       <span class="spacer"></span>
       <button class="stop-btn" id="cancelBtn" title="Stop" aria-label="Stop respons" hidden>
@@ -123,6 +131,24 @@ const newBtn = document.getElementById('newBtn');
 const dotEl = document.getElementById('dot');
 const statusTextEl = document.getElementById('statusText');
 const modelChipEl = document.getElementById('modelChip');
+const modeChipEl = document.getElementById('modeChip');
+const modeNameEl = document.getElementById('modeName');
+const modeDotEl = document.getElementById('modeDot');
+const MODE_COLORS = { learn: '#4fc3f7', plan: '#b39ddb', build: '#81c784', allow: '#ffb74d', godmode: '#e57373' };
+let modes = ['learn', 'plan', 'build', 'allow', 'godmode'];
+let modeName = 'build';
+function setModeUI(name){
+  modeName = (name || 'build').toLowerCase();
+  modeNameEl.textContent = modeName;
+  modeDotEl.style.background = MODE_COLORS[modeName] || 'var(--vscode-descriptionForeground)';
+  modeChipEl.title = 'Mode agent: ' + modeName + ' — klik untuk ganti mode (berlaku sesi berikutnya)';
+}
+modeChipEl.addEventListener('click', () => {
+  const i = modes.indexOf(modeName);
+  const next = modes[(i + 1) % modes.length];
+  setModeUI(next);
+  vscode.postMessage({ type: 'setMode', mode: next });
+});
 
 const paletteEl = document.getElementById('palette');
 let current = null;      // {row, body, text, done}
@@ -265,6 +291,11 @@ const BUILTINS = [
       else addSystem('Transkrip kosong.');
     } },
   { name: 'status', desc: 'Status server, model, sesi', tag: 'lokal', run: () => showStatus() },
+  { name: 'mode', desc: 'Lihat/ganti mode agent — /mode learn|plan|build|allow|godmode', tag: 'lokal/API', needsArgs: true, run: (args) => {
+      if (args) { const m = args.trim().split(/\s+/)[0].toLowerCase(); setModeUI(m); vscode.postMessage({ type: 'setMode', mode: m }); }
+      else execCommand('modes', '');
+    } },
+  { name: 'modes', desc: 'Daftar mode agent (klik untuk memilih)', tag: 'API', run: () => execCommand('modes', '') },
   { name: 'model', desc: 'Ganti model — /model provider/model', tag: 'lokal/API', needsArgs: true, run: (args) => {
       if (args) vscode.postMessage({ type: 'setModel', model: args });
       else execCommand('models', '');
@@ -295,6 +326,7 @@ function showStatus(){
   addSystem(
     'Server: ' + (serverUrl || '(belum diketahui)') + ' — ' + (serverOk === null ? 'menghubungkan…' : serverOk ? 'terhubung' : 'tidak terhubung') +
     '\nModel: ' + modelName +
+    '\nMode agent: ' + modeName +
     '\nSesi: ' + (busy ? 'sedang berjalan' : 'idle')
   );
 }
@@ -419,6 +451,8 @@ function send(){
   transcript.push('You: ' + t);
   inputEl.value = '';
   current = startAssistant();
+  statusTextEl.textContent = 'Mengirim ke server…';
+  dotEl.className = 'dot busy';
   setBusy(true);
   vscode.postMessage({ type: 'send', text: t });
 }
@@ -443,6 +477,20 @@ window.addEventListener('message', (ev) => {
     modelName = m.model || 'default';
     modelChipEl.textContent = modelName;
     modelChipEl.title = 'Model: ' + modelName;
+    if (m.mode) setModeUI(m.mode);
+  } else if (m.type === 'status') {
+    statusTextEl.textContent = m.text || '';
+    dotEl.className = 'dot ' + (m.state === 'ok' ? 'ok' : m.state === 'bad' ? 'bad' : 'busy');
+  } else if (m.type === 'modes') {
+    const list = (Array.isArray(m.list) && m.list.length) ? m.list : modes;
+    modes = list;
+    if (!modes.includes(modeName)) setModeUI(modes[0]);
+    if (m.picker) {
+      addPicker('Mode agent — klik untuk memilih (berlaku sesi berikutnya):', modes.map((name) => ({ label: name, sub: MODE_COLORS[name] ? 'mode' : 'agent server' })), (item) => {
+        setModeUI(item.label);
+        vscode.postMessage({ type: 'setMode', mode: item.label });
+      });
+    }
   } else if (m.type === 'server') {
     serverOk = !!m.ok;
     serverUrl = m.url || '';
@@ -491,14 +539,23 @@ window.addEventListener('message', (ev) => {
       current = null;
     }
     setBusy(false);
+    if (serverOk) { statusTextEl.textContent = 'Selesai — siap'; dotEl.className = 'dot ok'; }
     inputEl.focus();
   } else if (m.type === 'cleared') {
     current = null;
+    transcript = [];
+    lastAssistantText = '';
     setBusy(false);
+    if (serverOk) { statusTextEl.textContent = 'Sesi baru — siap'; dotEl.className = 'dot ok'; }
     showEmpty();
   }
 });
 
+window.addEventListener('error', (e) => {
+  try { addSystem('Error UI: ' + (e.message || 'tidak diketahui')); } catch (err) { /* ignore */ }
+});
+
+setModeUI(modeName);
 showEmpty();
 onInput();
 vscode.postMessage({ type: 'ready' });

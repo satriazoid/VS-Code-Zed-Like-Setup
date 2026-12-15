@@ -11,7 +11,7 @@ Panel chat di **secondary sidebar kanan** VS Code (seperti Copilot Chat) dengan 
    cd opencode-chat-extension
    pnpm run compile
    pnpm dlx @vscode/vsce package --no-dependencies --allow-missing-repository
-   code --install-extension opencode-chat-0.2.0.vsix --force
+   code --install-extension opencode-chat-0.2.1.vsix --force
    ```
 
 3. Restart VS Code, lalu `Ctrl+Shift+P` → **Buka Chat OpenCode** (atau `Ctrl+Shift+Alt+O`).
@@ -30,6 +30,7 @@ Ketik `/` di input untuk membuka palette. Perintah dieksekusi langsung
 | `/copy` | Salin jawaban terakhir | lokal |
 | `/export` | Salin transkrip | lokal |
 | `/status` | Status server/model/sesi | lokal |
+| `/mode <nama>` / `/modes` | Mode agent (`learn`/`plan`/`build`/`allow`/`godmode`) untuk sesi berikutnya; juga via chip mode di composer (klik = siklus) | lokal → `agent` saat create session |
 | `/model provider/model` | Model untuk sesi berikutnya | lokal → server |
 | `/models` | Daftar model (klik untuk memilih) | `GET /api/model` |
 | `/sessions` | Daftar sesi (klik untuk melanjutkan) | `GET /api/session` |
@@ -47,6 +48,10 @@ ditolak di UI dan tidak pernah masuk ke agent.
 | `opencodeChat.serverUrl` | `http://127.0.0.1:4096` | Base URL server eksternal (hanya dipakai bila `serverPassword` diisi) |
 | `opencodeChat.serverPassword` | _(kosong)_ | Password `opencode serve` eksternal. Jika diisi, extension tidak menjalankan server sendiri |
 | `opencodeChat.model` | _(kosong)_ | Model default, format `provider/model` |
+| `opencodeChat.mode` | `build` | Mode/agent default sesi baru |
+
+Status proses (server dijalankan, sesi dibuat, menunggu respons, selesai/gagal)
+tampil di toolbar panel dan tercatat di Output panel **OpenCode Chat**.
 
 ## Cara kerja
 

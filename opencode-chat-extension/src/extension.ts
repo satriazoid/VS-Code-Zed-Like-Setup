@@ -8,6 +8,13 @@ import { OpencodeClient } from './opencodeClient';
 
 const VIEW_ID = 'opencodeChat.view';
 const CONTAINER_ID = 'opencodeChat';
+export const BUILTIN_MODES = ['learn', 'plan', 'build', 'allow', 'godmode'];
+
+let log: vscode.OutputChannel | undefined;
+function logger(): vscode.OutputChannel {
+  if (!log) log = vscode.window.createOutputChannel('OpenCode Chat');
+  return log;
+}
 
 interface ServerInfo {
   url: string;
@@ -46,9 +53,9 @@ class ServerManager {
       return Promise.resolve(this.info);
     }
     return this.spawnServer().catch((e) => {
+      // Do not pin a fallback: next attempt must retry spawning.
       this.starting = undefined;
-      // Fall back to configured URL (may fail auth); surface error on send.
-      this.info = { url: cfg.serverUrl, password: cfg.serverPassword };
+      this.info = undefined;
       throw e;
     });
   }
@@ -68,23 +75,30 @@ class ServerManager {
         return;
       }
       this.proc = proc;
+      logger().appendLine(`[server] menjalankan: ${exe} serve --port 0 (cwd=${cwd})`);
       let out = '';
       const timer = setTimeout(() => {
         this.stop();
-        reject(new Error('opencode serve tidak merespons dalam 10 detik.'));
-      }, 10_000);
+        reject(new Error('opencode serve tidak merespons dalam 30 detik. Cek Output > OpenCode Chat.'));
+      }, 30_000);
       proc.stdout?.on('data', (chunk: Buffer) => {
         out += chunk.toString('utf8');
         const m = out.match(/server listening on (\S+)[\s\S]*?server password (\S+)/);
         if (m) {
           clearTimeout(timer);
           this.info = { url: m[1], password: m[2] };
+          logger().appendLine(`[server] siap di ${m[1]}`);
           resolve(this.info);
         }
       });
+      proc.stderr?.on('data', (chunk: Buffer) => {
+        const line = chunk.toString('utf8').trim();
+        if (line) logger().appendLine(`[server] ${line}`);
+      });
       proc.on('error', (err) => {
         clearTimeout(timer);
-        reject(new Error(`Tidak bisa menjalankan opencode: ${err.message}`));
+        logger().appendLine(`[server] error: ${err.message}`);
+        reject(new Error(`Tidak bisa menjalankan opencode (${exe}): ${err.message}`));
       });
       proc.on('exit', (code) => {
         if (!this.info) return;
@@ -113,27 +127,53 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
   private sessionId: string | undefined;
   private cancelSource: vscode.CancellationTokenSource | undefined;
   private modelOverride: string | undefined;
+  private modeOverride: string | undefined;
   private readonly server = new ServerManager();
 
   constructor(private readonly context: vscode.ExtensionContext) {}
+
+  private status(text: string, state: 'busy' | 'ok' | 'bad' = 'busy'): void {
+    logger().appendLine(`[status] ${text}`);
+    this.post({ type: 'status', text, state });
+  }
+
+  private postConfig(): void {
+    const cfg = readConfig();
+    this.post({
+      type: 'config',
+      model: this.modelOverride ?? cfg.model ?? '',
+      mode: this.effectiveMode(),
+    });
+  }
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
     view.webview.options = { enableScripts: true };
     view.webview.html = loadHtml(this.context);
+    logger().appendLine('[view] resolveWebviewView');
+    // Start the server immediately; do not depend on the webview 'ready' message.
+    void this.ensureServer();
+    view.onDidChangeVisibility(() => {
+      if (view.visible) {
+        logger().appendLine('[view] visible');
+        this.postConfig();
+        void this.ensureServer();
+      }
+    });
 
     view.webview.onDidReceiveMessage((msg: any) => {
       const type: string = msg?.type ?? '';
       if (type === 'ready') {
-        const cfg = readConfig();
-        this.post({ type: 'config', model: cfg.model || 'default' });
+        this.postConfig();
         void this.ensureServer();
         return;
       }
       if (type === 'newSession') {
         this.cancelSource?.cancel();
         this.sessionId = undefined;
+        logger().appendLine('[session] baru (cleared)');
         this.post({ type: 'cleared' });
+        this.status('Sesi baru — siap', 'ok');
         return;
       }
       if (type === 'cancel') {
@@ -163,8 +203,19 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
         this.modelOverride = model || undefined;
         // Current server session is bound to its model; start fresh next message.
         this.sessionId = undefined;
-        this.post({ type: 'config', model: model || 'default' });
+        this.postConfig();
         this.post({ type: 'notice', message: model ? `Model sesi berikutnya: ${model}` : 'Model sesi berikutnya: default server' });
+      }
+      if (type === 'setMode') {
+        const mode = typeof msg?.mode === 'string' ? msg.mode.trim().toLowerCase() : '';
+        if (mode) {
+          this.modeOverride = mode;
+          // Agent is bound at session creation; start fresh next message.
+          this.sessionId = undefined;
+          this.postConfig();
+          this.post({ type: 'notice', message: `Mode sesi berikutnya: ${mode}` });
+          logger().appendLine(`[mode] ${mode}`);
+        }
       }
     });
 
@@ -180,19 +231,30 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async ensureServer(): Promise<void> {
+    this.status('Menjalankan server OpenCode…');
     try {
       const info = await this.server.ensure();
       this.post({ type: 'server', ok: true, url: info.url });
+      this.status('Terhubung — siap', 'ok');
       const client = new OpencodeClient(info.url, info.password);
       const commands = await client.listCommands().catch(() => []);
       this.post({ type: 'commands', list: commands });
+      const agents = await client.listAgents().catch(() => [] as string[]);
+      const modes = [...BUILTIN_MODES, ...agents.filter((a) => !BUILTIN_MODES.includes(a))];
+      this.post({ type: 'modes', list: modes });
     } catch (e: any) {
       this.post({ type: 'server', ok: false, message: e?.message ?? String(e) });
+      this.status('Server tidak terhubung', 'bad');
+      logger().appendLine(`[server] gagal: ${e?.message ?? e}`);
     }
   }
 
   private effectiveModel(): string {
     return this.modelOverride ?? readConfig().model;
+  }
+
+  private effectiveMode(): string {
+    return (this.modeOverride ?? readConfig().mode ?? '').trim().toLowerCase() || 'build';
   }
 
   private async withClient<T>(
@@ -222,6 +284,19 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
         this.post({ type: 'sessions', list });
         return;
       }
+      if (name === 'modes' || name === 'mode') {
+        if (name === 'mode' && args) {
+          this.modeOverride = args.trim().split(/\s+/)[0].toLowerCase();
+          this.sessionId = undefined;
+          this.postConfig();
+          this.post({ type: 'notice', message: `Mode sesi berikutnya: ${this.modeOverride}` });
+          return;
+        }
+        const agents = await this.withClient((c) => c.listAgents().catch(() => [] as string[]));
+        const modes = [...BUILTIN_MODES, ...agents.filter((a) => !BUILTIN_MODES.includes(a))];
+        this.post({ type: 'modes', list: modes, picker: true });
+        return;
+      }
       if (name === 'models') {
         const list = await this.withClient((c) => c.listModels());
         this.post({ type: 'models', list });
@@ -232,12 +307,16 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
       this.cancelSource = new vscode.CancellationTokenSource();
       const token = this.cancelSource.token;
       this.post({ type: 'streamStart' });
+      this.status(`Menjalankan /${name}…`);
       try {
         const info = await this.server.ensure();
         const client = new OpencodeClient(info.url, info.password);
         if (!this.sessionId) {
-          this.sessionId = await client.createSession(token, this.effectiveModel() || undefined);
+          this.status('Membuat sesi…');
+          this.sessionId = await client.createSession(token, this.effectiveModel() || undefined, this.effectiveMode() || undefined);
+          logger().appendLine(`[session] ${this.sessionId} agent=${this.effectiveMode()}`);
         }
+        this.status('Menunggu respons server…');
         await client.executeCommand(this.sessionId, name, args, (chunk) =>
           this.post({ type: 'chunk', text: chunk }),
           token,
@@ -266,18 +345,27 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
     const cfg = readConfig();
 
     this.post({ type: 'streamStart' });
+    this.status('Menghubungkan ke server…');
     try {
       const info = await this.server.ensure();
       const client = new OpencodeClient(info.url, info.password);
-      if (!this.sessionId) this.sessionId = await client.createSession(token, this.effectiveModel() || undefined);
+      if (!this.sessionId) {
+        this.status('Membuat sesi…');
+        this.sessionId = await client.createSession(token, this.effectiveModel() || undefined, this.effectiveMode() || undefined);
+        logger().appendLine(`[session] ${this.sessionId} agent=${this.effectiveMode()} model=${this.effectiveModel() || 'default'}`);
+      }
       if (token.isCancellationRequested) {
         this.post({ type: 'done' });
         return;
       }
+      this.status('Menunggu respons server…');
       await client.sendMessage(this.sessionId, text, (chunk) => this.post({ type: 'chunk', text: chunk }), token);
+      this.status('Selesai — siap', 'ok');
       this.post({ type: 'done' });
     } catch (e: any) {
-      const message = `Gagal terhubung ke OpenCode server.\n\n${e?.message ?? e}`;
+      this.status('Gagal terhubung', 'bad');
+      logger().appendLine(`[send] error: ${e?.message ?? e}`);
+      const message = `Gagal terhubung ke OpenCode server.\n\n${e?.message ?? e}\n\nDetail: Output panel > "OpenCode Chat".`;
       this.post({ type: 'error', message });
       this.post({ type: 'done' });
     } finally {

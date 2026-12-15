@@ -58,14 +58,22 @@ export class OpencodeClient {
     return res.json().catch(() => null);
   }
 
+  async listAgents(): Promise<string[]> {
+    const j: any = await this.getJson('/api/agent');
+    const arr: any[] = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [];
+    return arr.filter((a) => a && typeof a.name === 'string').map((a) => a.name);
+  }
+
   async createSession(
     cancellation: vscode.CancellationToken,
     model?: string,
+    agent?: string,
   ): Promise<string> {
     const abort = new AbortController();
     const sub = cancellation.onCancellationRequested(() => abort.abort());
     try {
       const body: Record<string, unknown> = {};
+      if (agent) body.agent = agent;
       if (model) {
         const idx = model.indexOf('/');
         if (idx > 0) {

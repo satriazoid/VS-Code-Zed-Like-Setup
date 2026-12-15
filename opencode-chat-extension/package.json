@@ -2,7 +2,7 @@
   "name": "opencode-chat",
   "displayName": "OpenCode Chat",
   "description": "Chat panel di secondary sidebar (kanan, seperti Copilot Chat) dengan engine OpenCode.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "local",
   "packageManager": "pnpm@12.5.1",
   "engines": {
@@ -60,6 +60,11 @@
           "type": "string",
           "default": "",
           "description": "Password server OpenCode eksternal (yang dicetak saat `opencode serve`). Jika diisi, extension memakai serverUrl ini dan tidak menjalankan server sendiri."
+        },
+        "opencodeChat.mode": {
+          "type": "string",
+          "default": "build",
+          "description": "Mode/agent default sesi baru: learn, plan, build, allow, godmode (atau nama agent lain di OpenCode)."
         },
         "opencodeChat.model": {
           "type": "string",
