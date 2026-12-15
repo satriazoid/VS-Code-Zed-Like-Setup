@@ -2,7 +2,7 @@
   "name": "opencode-chat",
   "displayName": "OpenCode Chat",
   "description": "Chat panel di secondary sidebar (kanan, seperti Copilot Chat) dengan engine OpenCode.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "local",
   "packageManager": "pnpm@12.5.1",
   "engines": {

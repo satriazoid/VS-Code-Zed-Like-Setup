@@ -106,7 +106,7 @@
   <div class="composer">
     <textarea id="input" rows="1" placeholder="Tanya OpenCode…" aria-label="Pesan untuk OpenCode"></textarea>
     <div class="composer-bar">
-      <button class="mode-chip" id="modeChip" title="Mode agent aktif — klik untuk ganti (learn / plan / build / allow / godmode). Berlaku untuk sesi berikutnya.">
+      <button class="mode-chip" id="modeChip" title="Mode agent aktif — klik untuk memilih mode (learn / plan / build / allow / godmode). Berlaku untuk sesi berikutnya.">
         <span class="mode-dot" id="modeDot"></span><span id="modeName">build</span>
       </button>
       <span class="model-chip" id="modelChip" title="Model aktif">default</span>
@@ -144,11 +144,16 @@ function setModeUI(name){
   modeChipEl.title = 'Mode agent: ' + modeName + ' — klik untuk ganti mode (berlaku sesi berikutnya)';
 }
 modeChipEl.addEventListener('click', () => {
-  const i = modes.indexOf(modeName);
-  const next = modes[(i + 1) % modes.length];
-  setModeUI(next);
-  vscode.postMessage({ type: 'setMode', mode: next });
+  const isModePal = !paletteEl.hidden && palItems.length && palItems.every((c) => c._modeArg);
+  if (isModePal) { closePalette(); return; }
+  showModesPalette();
 });
+function showModesPalette(){
+  palItems = modes.map((name) => ({ name, mode: name, _modeArg: true, desc: 'Mode agent', tag: 'mode' }));
+  const i = modes.indexOf(modeName);
+  palIndex = i >= 0 ? i : 0;
+  renderPalette();
+}
 
 const paletteEl = document.getElementById('palette');
 let current = null;      // {row, body, text, done}
@@ -372,6 +377,16 @@ function closePalette(){
 function updatePalette(){
   const v = inputEl.value;
   if (!v.startsWith('/') || v.includes('\n')) { closePalette(); return; }
+  const modeArg = v.match(/^\/mode\s+(\S*)$/i);
+  if (modeArg) {
+    const q = modeArg[1].toLowerCase();
+    palItems = modes
+      .filter((name) => name.includes(q))
+      .map((name) => ({ name, mode: name, _modeArg: true, desc: 'Mode agent', tag: 'mode' }));
+    palIndex = 0;
+    renderPalette();
+    return;
+  }
   const token = v.split(/\s+/)[0];
   const q = token.slice(1).toLowerCase();
   palItems = allCommands().filter((c) => c.name.toLowerCase().includes(q));
@@ -389,8 +404,8 @@ function renderPalette(){
     const b = document.createElement('button');
     b.className = 'pal-item' + (i === palIndex ? ' sel' : '');
     b.setAttribute('role', 'option');
-    const n = document.createElement('span'); n.className = 'name'; n.textContent = '/' + c.name;
-    const d = document.createElement('span'); d.className = 'desc'; d.textContent = c.desc;
+    const n = document.createElement('span'); n.className = 'name'; n.textContent = c._modeArg ? '/mode ' + c.mode : '/' + c.name;
+    const d = document.createElement('span'); d.className = 'desc'; d.textContent = c._modeArg ? (c.mode === modeName ? 'Mode aktif' : 'Mode agent') : c.desc;
     const t = document.createElement('span'); t.className = 'tag'; t.textContent = c.tag;
     b.appendChild(n); b.appendChild(d); b.appendChild(t);
     b.addEventListener('mousedown', (e) => { e.preventDefault(); pickPalette(i); });
@@ -401,6 +416,15 @@ function renderPalette(){
 function pickPalette(i){
   const cmd = palItems[i];
   if (!cmd) return;
+  if (cmd._modeArg) {
+    const v = '/mode ' + cmd.mode;
+    inputEl.value = '';
+    closePalette();
+    executeSlash(v);
+    onInput();
+    inputEl.focus();
+    return;
+  }
   const currentValue = inputEl.value;
   const token = currentValue.split(/\s+/)[0];
   const rest = currentValue.slice(token.length).trim();
@@ -482,8 +506,10 @@ window.addEventListener('message', (ev) => {
     statusTextEl.textContent = m.text || '';
     dotEl.className = 'dot ' + (m.state === 'ok' ? 'ok' : m.state === 'bad' ? 'bad' : 'busy');
   } else if (m.type === 'modes') {
-    const list = (Array.isArray(m.list) && m.list.length) ? m.list : modes;
-    modes = list;
+    const list = Array.isArray(m.list) ? m.list : [];
+    // Union with builtins: 'learn' (and friends) must never disappear because
+    // the server agent list is empty or partial.
+    modes = [...modes, ...list.filter((x) => !modes.includes(x))];
     if (!modes.includes(modeName)) setModeUI(modes[0]);
     if (m.picker) {
       addPicker('Mode agent — klik untuk memilih (berlaku sesi berikutnya):', modes.map((name) => ({ label: name, sub: MODE_COLORS[name] ? 'mode' : 'agent server' })), (item) => {
