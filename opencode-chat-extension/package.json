@@ -1,0 +1,82 @@
+{
+  "name": "opencode-chat",
+  "displayName": "OpenCode Chat",
+  "description": "Chat panel di secondary sidebar (kanan, seperti Copilot Chat) dengan engine OpenCode.",
+  "version": "0.2.0",
+  "publisher": "local",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Chat"
+  ],
+  "activationEvents": [
+    "onCommand:opencodeChat.openChat",
+    "onView:opencodeChat.view"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "opencodeChat",
+          "title": "OpenCode Chat",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "opencodeChat": [
+        {
+          "type": "webview",
+          "id": "opencodeChat.view",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "opencodeChat.openChat",
+        "title": "Buka Chat OpenCode"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "opencodeChat.openChat",
+        "key": "ctrl+shift+alt+o",
+        "mac": "cmd+shift+alt+o"
+      }
+    ],
+    "configuration": {
+      "title": "OpenCode Chat",
+      "properties": {
+        "opencodeChat.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:4096",
+          "description": "Base URL OpenCode server (jalankan `opencode serve`)."
+        },
+        "opencodeChat.serverPassword": {
+          "type": "string",
+          "default": "",
+          "description": "Password server OpenCode eksternal (yang dicetak saat `opencode serve`). Jika diisi, extension memakai serverUrl ini dan tidak menjalankan server sendiri."
+        },
+        "opencodeChat.model": {
+          "type": "string",
+          "default": "",
+          "description": "Model OpenCode opsional (mis. provider/model). Kosong = pakai default server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "pnpm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.95.0",
+    "typescript": "^5.4.0"
+  }
+}
