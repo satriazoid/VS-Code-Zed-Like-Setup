@@ -362,7 +362,7 @@ function executeSlash(value){
     addSystem('Perintah tidak dikenal: /' + name + '. Ketik /help untuk daftar perintah.');
     return true;
   }
-  if (cmd.needsArgs && !args) {
+  if (cmd.needsArgs && !args && cmd.name !== 'model' && cmd.name !== 'mode') {
     inputEl.value = '/' + cmd.name + ' ';
     onInput(); inputEl.focus();
     return true;
@@ -428,7 +428,7 @@ function pickPalette(i){
   const currentValue = inputEl.value;
   const token = currentValue.split(/\s+/)[0];
   const rest = currentValue.slice(token.length).trim();
-  if (cmd.needsArgs && !rest) {
+  if (cmd.needsArgs && !rest && cmd.name !== 'model' && cmd.name !== 'mode') {
     inputEl.value = '/' + cmd.name + ' ';
     closePalette(); onInput(); inputEl.focus();
     return;
@@ -537,7 +537,7 @@ window.addEventListener('message', (ev) => {
     });
   } else if (m.type === 'models') {
     const list = Array.isArray(m.list) ? m.list : [];
-    if (!list.length) addSystem('Server tidak mengembalikan daftar model.');
+    if (!list.length) addSystem('Server tidak mengembalikan daftar model (endpoint model kosong di server ini).\nTetap bisa diganti manual: /model provider/model\nContoh: /model opencode/muse-ember-1.1-free');
     else addPicker('Model tersedia — klik untuk memakai di sesi berikutnya (/model):', list.map((name) => ({ label: name })), (item) => {
       vscode.postMessage({ type: 'setModel', model: item.label });
     });

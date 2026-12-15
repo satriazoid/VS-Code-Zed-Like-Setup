@@ -117,16 +117,81 @@ export class OpencodeClient {
   }
 
   async listModels(): Promise<string[]> {
+    const flatten = (arr: any[]): string[] => {
+      const out: string[] = [];
+      for (const m of arr) {
+        if (typeof m === 'string') out.push(m);
+        else if (m && typeof m.id === 'string') {
+          out.push(m.providerID ? `${m.providerID}/${m.id}` : m.id);
+        }
+      }
+      return out;
+    };
     const j: any = await this.getJson('/api/model');
     const arr: any[] = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [];
-    const out: string[] = [];
-    for (const m of arr) {
-      if (typeof m === 'string') out.push(m);
-      else if (m && typeof m.id === 'string') {
-        out.push(m.providerID ? `${m.providerID}/${m.id}` : m.id);
+    const direct = flatten(arr);
+    if (direct.length) return direct;
+
+    // Some server builds only populate /api/provider with nested models.
+    try {
+      const pj: any = await this.getJson('/api/provider');
+      const parr: any[] = Array.isArray(pj?.data) ? pj.data : Array.isArray(pj) ? pj : [];
+      const out: string[] = [];
+      for (const p of parr) {
+        if (!p || typeof p.id !== 'string') continue;
+        const models: any[] = Array.isArray(p.models)
+          ? p.models
+          : p.models && typeof p.models === 'object'
+            ? Object.values(p.models)
+            : [];
+        for (const m of models) {
+          if (typeof m === 'string') out.push(`${p.id}/${m}`);
+          else if (m && typeof m.id === 'string') out.push(`${p.id}/${m.id}`);
+        }
       }
+      return out;
+    } catch {
+      return direct;
     }
-    return out;
+  }
+
+  static parseModelRef(spec: string): { providerID: string; id: string } | undefined {
+    const idx = spec.indexOf('/');
+    if (idx <= 0) return undefined;
+    return { providerID: spec.slice(0, idx), id: spec.slice(idx + 1) };
+  }
+
+  // POST /api/session/:id/model {model:{providerID,id}} -> 204
+  async setSessionModel(sessionId: string, spec: string): Promise<void> {
+    const ref = OpencodeClient.parseModelRef(spec);
+    if (!ref) throw new Error(`Format model harus provider/model, diterima: ${spec}`);
+    const res = await fetch(this.url(`/api/session/${encodeURIComponent(sessionId)}/model`), {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ model: ref }),
+    });
+    if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}: ${await safeText(res)}`);
+  }
+
+  // POST /api/session/:id/agent {agent} -> 204
+  async setSessionAgent(sessionId: string, agent: string): Promise<void> {
+    const res = await fetch(this.url(`/api/session/${encodeURIComponent(sessionId)}/agent`), {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ agent }),
+    });
+    if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}: ${await safeText(res)}`);
+  }
+
+  async getSessionModel(sessionId: string): Promise<string | undefined> {
+    try {
+      const j: any = await this.getJson(`/api/session/${encodeURIComponent(sessionId)}`);
+      const m = j?.data?.model;
+      if (m && typeof m.id === 'string') return m.providerID ? `${m.providerID}/${m.id}` : m.id;
+      return undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async interrupt(sessionId: string): Promise<void> {
@@ -238,7 +303,10 @@ export class OpencodeClient {
         }
         if (msgs.some((m) => m.type === 'idle' && m.time?.created >= startedAt)) finished = true;
         if (finished && emitted.size > 0) return;
-        if (finished && Date.now() - startedAt > 3000) return;
+        if (finished && Date.now() - startedAt > 3000) {
+          onToken('Perintah selesai tanpa output dari server.');
+          return;
+        }
         await delay(700);
       }
       if (abort.signal.aborted) return;

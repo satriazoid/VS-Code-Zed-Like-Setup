@@ -200,22 +200,11 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
       }
       if (type === 'setModel') {
         const model = typeof msg?.model === 'string' ? msg.model.trim() : '';
-        this.modelOverride = model || undefined;
-        // Current server session is bound to its model; start fresh next message.
-        this.sessionId = undefined;
-        this.postConfig();
-        this.post({ type: 'notice', message: model ? `Model sesi berikutnya: ${model}` : 'Model sesi berikutnya: default server' });
+        void this.applyModel(model);
       }
       if (type === 'setMode') {
         const mode = typeof msg?.mode === 'string' ? msg.mode.trim().toLowerCase() : '';
-        if (mode) {
-          this.modeOverride = mode;
-          // Agent is bound at session creation; start fresh next message.
-          this.sessionId = undefined;
-          this.postConfig();
-          this.post({ type: 'notice', message: `Mode sesi berikutnya: ${mode}` });
-          logger().appendLine(`[mode] ${mode}`);
-        }
+        if (mode) void this.applyMode(mode);
       }
     });
 
@@ -253,6 +242,56 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
     return this.modelOverride ?? readConfig().model;
   }
 
+  private async applyModel(model: string): Promise<void> {
+    if (!model) {
+      this.modelOverride = undefined;
+      this.sessionId = undefined;
+      this.postConfig();
+      this.post({ type: 'notice', message: 'Model sesi berikutnya: default server' });
+      return;
+    }
+    if (!OpencodeClient.parseModelRef(model)) {
+      this.post({
+        type: 'notice',
+        message: `Format model tidak valid: "${model}". Pakai format provider/model, contoh: /model opencode/muse-ember-1.1-free`,
+      });
+      return;
+    }
+    this.modelOverride = model;
+    if (this.sessionId) {
+      try {
+        await this.withClient((c) => c.setSessionModel(this.sessionId!, model));
+        logger().appendLine(`[model] sesi aktif -> ${model}`);
+        this.postConfig();
+        this.post({ type: 'notice', message: `Model sesi aktif diganti: ${model}` });
+        return;
+      } catch (e: any) {
+        logger().appendLine(`[model] switch gagal (${e?.message ?? e}), fallback sesi baru`);
+      }
+    }
+    this.sessionId = undefined;
+    this.postConfig();
+    this.post({ type: 'notice', message: `Model sesi berikutnya: ${model}` });
+  }
+
+  private async applyMode(mode: string): Promise<void> {
+    this.modeOverride = mode;
+    logger().appendLine(`[mode] ${mode}`);
+    if (this.sessionId) {
+      try {
+        await this.withClient((c) => c.setSessionAgent(this.sessionId!, mode));
+        this.postConfig();
+        this.post({ type: 'notice', message: `Mode sesi aktif diganti: ${mode}` });
+        return;
+      } catch (e: any) {
+        logger().appendLine(`[mode] switch gagal (${e?.message ?? e}), fallback sesi baru`);
+      }
+    }
+    this.sessionId = undefined;
+    this.postConfig();
+    this.post({ type: 'notice', message: `Mode sesi berikutnya: ${mode}` });
+  }
+
   private effectiveMode(): string {
     return (this.modeOverride ?? readConfig().mode ?? '').trim().toLowerCase() || 'build';
   }
@@ -286,10 +325,7 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
       }
       if (name === 'modes' || name === 'mode') {
         if (name === 'mode' && args) {
-          this.modeOverride = args.trim().split(/\s+/)[0].toLowerCase();
-          this.sessionId = undefined;
-          this.postConfig();
-          this.post({ type: 'notice', message: `Mode sesi berikutnya: ${this.modeOverride}` });
+          await this.applyMode(args.trim().split(/\s+/)[0].toLowerCase());
           return;
         }
         const agents = await this.withClient((c) => c.listAgents().catch(() => [] as string[]));
@@ -298,7 +334,11 @@ class OpenCodeViewProvider implements vscode.WebviewViewProvider {
         return;
       }
       if (name === 'models') {
-        const list = await this.withClient((c) => c.listModels());
+        let list = await this.withClient((c) => c.listModels());
+        if (!list.length && this.sessionId) {
+          const current = await this.withClient((c) => c.getSessionModel(this.sessionId!));
+          if (current) list = [current];
+        }
         this.post({ type: 'models', list });
         return;
       }
